@@ -3,8 +3,11 @@
 
 #include "network_interface.hh"
 
+#include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <queue>
+#include <vector>
 
 //! \brief A wrapper for NetworkInterface that makes the host-side
 //! interface asynchronous: instead of returning received datagrams
@@ -43,6 +46,17 @@ class AsyncNetworkInterface : public NetworkInterface {
 class Router {
     //! The router's collection of network interfaces
     std::vector<AsyncNetworkInterface> _interfaces{};
+
+    //! A forwarding rule used for longest-prefix matching
+    struct RouteEntry {
+        uint32_t route_prefix{0};           //!< IPv4 network prefix in host byte order
+        uint8_t prefix_length{0};           //!< Number of high-order bits to match (0-32)
+        std::optional<Address> next_hop{};  //!< Empty for a directly connected network
+        size_t interface_num{0};            //!< Index of the outbound interface in _interfaces
+    };
+
+    //! The router's forwarding table
+    std::vector<RouteEntry> _routes{};
 
     //! Send a single datagram from the appropriate outbound interface to the next hop,
     //! as specified by the route with the longest prefix_length that matches the

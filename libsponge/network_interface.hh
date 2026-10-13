@@ -7,6 +7,7 @@
 
 #include <optional>
 #include <queue>
+#include <unordered_map>
 
 //! \brief A "network interface" that connects IP (the internet layer, or network layer)
 //! with Ethernet (the network access layer, or link layer).
@@ -39,6 +40,15 @@ class NetworkInterface {
 
     //! outbound queue of Ethernet frames that the NetworkInterface wants sent
     std::queue<EthernetFrame> _frames_out{};
+
+    struct ARPEntry {
+        EthernetAddress mac{};
+        size_t age_ms{0};
+    };
+
+    std::unordered_map<uint32_t, ARPEntry> _arp_cache{};                    // Next-hop IP to MAC mapping
+    std::unordered_map<uint32_t, size_t> _arp_elapsed_time{};               // Time since each ARP request
+    std::unordered_map<uint32_t, std::queue<InternetDatagram>> _pending{};  // Datagrams awaiting resolution
 
   public:
     //! \brief Construct a network interface with given Ethernet (network-access-layer) and IP (internet-layer) addresses

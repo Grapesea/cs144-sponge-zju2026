@@ -26,17 +26,34 @@ void Router::add_route(const uint32_t route_prefix,
                        const uint8_t prefix_length,
                        const optional<Address> next_hop,
                        const size_t interface_num) {
-    cerr << "DEBUG: adding route " << Address::from_ipv4_numeric(route_prefix).ip() << "/" << int(prefix_length)
-         << " => " << (next_hop.has_value() ? next_hop->ip() : "(direct)") << " on interface " << interface_num << "\n";
-
-    DUMMY_CODE(route_prefix, prefix_length, next_hop, interface_num);
-    // Your code here.
+    _routes.push_back({route_prefix, prefix_length, next_hop, interface_num});
 }
 
 //! \param[in] dgram The datagram to be routed
 void Router::route_one_datagram(InternetDatagram &dgram) {
-    DUMMY_CODE(dgram);
-    // Your code here.
+    if (dgram.header().ttl <= 1) {
+        return;
+    }
+
+    const uint32_t destination = dgram.header().dst;
+    const RouteEntry *best_route = nullptr;
+
+    for (const auto &route : _routes) {
+        // /0 matches every address; handle it separately to avoid shifting by 32 bits.
+        const u_int move_bits = 32 - route.prefix_length;
+        const bool matches = route.prefix_length == 0 || (destination >> move_bits) == (route.route_prefix >> move_bits);
+        if (matches && (best_route == nullptr || route.prefix_length > best_route->prefix_length)) {
+            best_route = &route;
+        }
+    }
+
+    if (best_route == nullptr) {
+        return;
+    }
+
+    --dgram.header().ttl;
+    const Address next_hop = best_route->next_hop.value_or(Address::from_ipv4_numeric(destination)); // 大概这就是用std::optional的原因吧.
+    interface(best_route->interface_num).send_datagram(dgram, next_hop);
 }
 
 void Router::route() {
