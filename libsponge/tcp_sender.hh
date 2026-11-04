@@ -6,8 +6,15 @@
 #include "tcp_segment.hh"
 #include "wrapping_integers.hh"
 
+#include <cstdint>
 #include <functional>
+#include <optional>
 #include <queue>
+
+struct OutstandingSegment {
+    uint64_t absolute_seqno;
+    TCPSegment segment;
+};
 
 //! \brief The "sender" part of a TCP implementation.
 
@@ -31,6 +38,29 @@ class TCPSender {
 
     //! the (absolute) sequence number for the next byte to be sent
     uint64_t _next_seqno{0};
+
+    //! segments that have been sent but not fully acknowledged, oldest first
+    std::queue<OutstandingSegment> _outstanding_segments{};
+
+    //! total sequence space occupied by _outstanding_segments
+    size_t _bytes_in_flight{0};
+
+    //! most recent valid cumulative acknowledgment, in absolute sequence space
+    uint64_t _last_ack_absolute{0};
+
+    //! most recent window advertised by the receiver
+    uint16_t _window_size{1};
+
+    //! current retransmission timeout, including exponential backoff
+    unsigned int _retransmission_timeout;
+
+    //! milliseconds elapsed since the retransmission timer was last restarted
+    uint64_t _time_since_last_tick{0};
+
+    bool _timer_running{false};
+    bool _syn_sent{false};
+    bool _fin_sent{false};
+    unsigned int _consecutive_retransmissions{0};
 
   public:
     //! Initialize a TCPSender
