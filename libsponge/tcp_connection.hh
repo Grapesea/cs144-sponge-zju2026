@@ -21,6 +21,16 @@ class TCPConnection {
     //! in case the remote TCPConnection doesn't know we've received its whole stream?
     bool _linger_after_streams_finish{true};
     bool _is_active{true};
+    size_t _time_since_last_segment_received{0};
+
+    //! Move segments from _sender.segments_out() to _segments_out, attaching ackno and window size
+    void _send_segments();
+
+    //! Mark both streams as errored, deactivate connection, and optionally send an RST segment
+    void _unclean_shutdown(bool send_rst);
+
+    //! Check clean shutdown prerequisites and linger timer, deactivating connection if satisfied
+    void _check_clean_shutdown();
 
   public:
     //! \name "Input" interface for the writer
