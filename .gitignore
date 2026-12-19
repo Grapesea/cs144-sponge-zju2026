@@ -4,3 +4,5 @@
 /.cache
 lab*.md
 figures/
+docs/
+*.out
